@@ -46,6 +46,7 @@ jobs:
           test -f "$KB_SOURCE/MovieDownloadService.java" || { echo "::error::KB Movies MovieDownloadService.java is missing."; exit 1; }
           test -f "$KB_SOURCE/MkTokenRegistrar.java" || { echo "::error::KB Movies MkTokenRegistrar.java is missing."; exit 1; }
           test -f "$KB_SOURCE/MkFirebaseMessagingService.java" || { echo "::error::KB Movies Firebase messaging service is missing."; exit 1; }
+          test -f "$KB_SOURCE/RewardedAdsBridge.java" || { echo "::error::KB Movies rewarded-ad bridge is missing."; exit 1; }
 
           if rg -n "^(package|import) ng\\.com\\.mkmovies|ng\\.com\\.mkmovies\\.app" app/src/main app/build.gradle; then
             echo "::error::Stale MK Movies package references remain in the Android app."
@@ -70,10 +71,11 @@ jobs:
           grep -Eq '^[[:space:]]*compileSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::compileSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*targetSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::targetSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*minSdk[[:space:]]+24([[:space:]]|$)' app/build.gradle || { echo "::error::minSdk must be 24 for Google Play automatic protection"; exit 1; }
-          grep -Eq '^[[:space:]]*versionCode[[:space:]]+22([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 22"; exit 1; }
-          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.10\\.1'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.10.1"; exit 1; }
+          grep -Eq '^[[:space:]]*versionCode[[:space:]]+23([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 23"; exit 1; }
+          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.11\\.0'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.11.0"; exit 1; }
           grep -Fq "applicationId 'com.kbmovies.app'" app/build.gradle || { echo "::error::applicationId must remain com.kbmovies.app"; exit 1; }
-          echo "Verified KB Movies v2.10.1 (22), minSdk 24, API 36."
+          grep -Fq "play-services-ads:25.6.0" app/build.gradle || { echo "::error::Google Mobile Ads SDK 25.6.0 is missing"; exit 1; }
+          echo "Verified KB Movies v2.11.0 (23), rewarded ads, minSdk 24, API 36."
 
       - name: Prepare signing key
         env:
@@ -106,6 +108,7 @@ jobs:
           KB_KEYSTORE_PASSWORD: ${{ secrets.KB_KEYSTORE_PASSWORD }}
           KB_KEY_PASSWORD: ${{ secrets.KB_KEY_PASSWORD }}
           KB_KEY_ALIAS: ${{ secrets.KB_KEY_ALIAS }}
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
         run: |
           if [ -z "$KB_KEYSTORE_PASSWORD" ]; then
             echo "::error::Missing repository secret: KB_KEYSTORE_PASSWORD"
