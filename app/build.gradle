@@ -3,6 +3,8 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+def admobAppId = System.getenv('ADMOB_APP_ID') ?: 'ca-app-pub-3940256099942544~3347511713'
+
 android {
     namespace 'com.kbmovies.app'
     compileSdk 36
@@ -15,8 +17,9 @@ android {
         applicationId 'com.kbmovies.app'
         minSdk 24
         targetSdk 36
-        versionCode 22
-        versionName '2.10.1'
+        versionCode 23
+        versionName '2.11.0'
+        manifestPlaceholders = [ADMOB_APP_ID: admobAppId]
     }
 
     compileOptions {
@@ -49,6 +52,7 @@ configurations.configureEach {
 
 dependencies {
     implementation 'com.google.firebase:firebase-messaging:24.0.0'
+    implementation 'com.google.android.gms:play-services-ads:25.6.0'
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
 }

@@ -6,9 +6,9 @@ Native Android WebView app for KB Movies.
 
 - App name: KB Movies
 - Package: `com.kbmovies.app`
-- Version: `2.7.0` (`versionCode 17`)
+- Version: `2.11.0` (`versionCode 23`)
 - Website: `https://kbmovies.ng/`
-- Minimum Android: 6.0, API 23
+- Minimum Android: 7.0, API 24
 - Target Android: API 36
 - Push service: Firebase Cloud Messaging
 
@@ -24,6 +24,9 @@ Native Android WebView app for KB Movies.
 - File upload chooser
 - KB Movies splash screen with progress bar and percentage
 - GitHub Actions release APK and AAB build
+- Native Google AdMob rewarded ads controlled by the WordPress server
+- Rewarded pre-preview, free-movie pre-roll and one free-movie midpoint checkpoint
+- AdMob server-side verification data and safe Google test-ad defaults
 
 ## GitHub repository secrets
 
@@ -32,6 +35,8 @@ Add these under Settings, Secrets and variables, Actions:
 - `KB_KEYSTORE_BASE64`
 - `KB_KEYSTORE_PASSWORD`
 - `KB_KEY_PASSWORD`
+- `KB_KEY_ALIAS`
+- `ADMOB_APP_ID` (the AdMob app ID containing `~`; required before a live ad build)
 
 The workflow uses alias `kb_movies`.
 
