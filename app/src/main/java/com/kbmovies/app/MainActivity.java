@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private boolean firstPageLoaded = false;
     private boolean offlineToastShown = false;
     private RewardedAdsBridge rewardedAdsBridge;
+    private GooglePlayCheckout googlePlayCheckout;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -266,6 +267,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new MovieDownloadBridge(), "KBMoviesAndroidBridge");
         rewardedAdsBridge = new RewardedAdsBridge(this, webView);
         webView.addJavascriptInterface(rewardedAdsBridge, "KBRewardedAdsNative");
+        googlePlayCheckout = GooglePlayCheckout.attach(this, webView);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -769,6 +771,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (googlePlayCheckout != null) googlePlayCheckout.close();
         if (rewardedAdsBridge != null) rewardedAdsBridge.destroy();
         if (webView != null) {
             webView.removeJavascriptInterface("KBRewardedAdsNative");
