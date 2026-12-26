@@ -72,11 +72,17 @@ jobs:
           grep -Eq '^[[:space:]]*compileSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::compileSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*targetSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::targetSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*minSdk[[:space:]]+24([[:space:]]|$)' app/build.gradle || { echo "::error::minSdk must be 24 for Google Play automatic protection"; exit 1; }
-          grep -Eq '^[[:space:]]*versionCode[[:space:]]+26([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 26"; exit 1; }
-          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.2'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.2"; exit 1; }
+          grep -Eq '^[[:space:]]*versionCode[[:space:]]+27([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 27"; exit 1; }
+          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.3'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.3"; exit 1; }
           grep -Fq "applicationId 'com.kbmovies.app'" app/build.gradle || { echo "::error::applicationId must remain com.kbmovies.app"; exit 1; }
           grep -Fq "play-services-ads:25.6.0" app/build.gradle || { echo "::error::Google Mobile Ads SDK 25.6.0 is missing"; exit 1; }
-          echo "Verified KB Movies v2.12.2 (26), app payments removed, rewarded ads, minSdk 24, API 36."
+          grep -Fq "buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'" app/build.gradle || { echo "::error::Billing must remain disabled"; exit 1; }
+          grep -Fq 'com.android.billingclient:billing:9.2.1' app/build.gradle || { echo "::error::Billing SDK missing"; exit 1; }
+          test -f app/src/main/java/com/kbmovies/app/GooglePlayCheckout.java || exit 1
+          if rg 'GooglePlayCheckout.attach' app/src/main/java/com/kbmovies/app/MainActivity.java; then
+            echo "::error::Viewing-only app must not attach a purchase bridge"; exit 1
+          fi
+          echo "Verified KB Movies v2.12.3 (27), viewing only, billing packaged but disabled, rewarded ads, minSdk 24, API 36."
 
       - name: Prepare signing key
         env:

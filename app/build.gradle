@@ -17,8 +17,10 @@ android {
         applicationId 'com.kbmovies.app'
         minSdk 24
         targetSdk 36
-        versionCode 26
-        versionName '2.12.2'
+        versionCode 27
+        versionName '2.12.3'
+        // Viewing-only release: billing code is packaged but never enabled.
+        buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'
         manifestPlaceholders = [ADMOB_APP_ID: admobAppId]
     }
 
@@ -51,6 +53,7 @@ configurations.configureEach {
 }
 
 dependencies {
+    implementation 'com.android.billingclient:billing:9.2.1'
     implementation 'com.google.firebase:firebase-messaging:24.0.0'
     implementation 'com.google.android.gms:play-services-ads:25.6.0'
     implementation 'androidx.core:core:1.13.1'
