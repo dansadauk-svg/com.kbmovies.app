@@ -73,12 +73,12 @@ jobs:
           grep -Eq '^[[:space:]]*compileSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::compileSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*targetSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::targetSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*minSdk[[:space:]]+24([[:space:]]|$)' app/build.gradle || { echo "::error::minSdk must be 24 for Google Play automatic protection"; exit 1; }
-          grep -Eq '^[[:space:]]*versionCode[[:space:]]+24([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 24"; exit 1; }
-          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.0'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.0"; exit 1; }
+          grep -Eq '^[[:space:]]*versionCode[[:space:]]+25([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 25"; exit 1; }
+          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.1'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.1"; exit 1; }
           grep -Fq "applicationId 'com.kbmovies.app'" app/build.gradle || { echo "::error::applicationId must remain com.kbmovies.app"; exit 1; }
           grep -Fq "play-services-ads:25.6.0" app/build.gradle || { echo "::error::Google Mobile Ads SDK 25.6.0 is missing"; exit 1; }
           grep -Fq 'com.android.billingclient:billing:9.2.1' app/build.gradle || { echo "::error::Google Play Billing SDK is missing."; exit 1; }
-          echo "Verified KB Movies v2.12.0 (24), Google Play Billing, rewarded ads, minSdk 24, API 36."
+          echo "Verified KB Movies v2.12.1 (25), Google Play Billing, rewarded ads, minSdk 24, API 36."
 
       - name: Prepare signing key
         env:
@@ -126,14 +126,7 @@ jobs:
             exit 1
           fi
           gradle --version
-          gradle --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: kb-movies-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          gradle --no-daemon --stacktrace :app:bundleRelease
 
       - name: Upload AAB
         uses: actions/upload-artifact@v4
