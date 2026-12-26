@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private boolean firstPageLoaded = false;
     private boolean offlineToastShown = false;
     private RewardedAdsBridge rewardedAdsBridge;
-    private GooglePlayCheckout googlePlayCheckout;
+    private AppViewingPolicy viewingPolicy;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         registerNativeToken();
 
         String url = getLaunchUrl();
-        webView.loadUrl(url);
+        webView.loadUrl(AppViewingPolicy.blocks(Uri.parse(url)) ? HOME_URL : url);
     }
 
     private String getLaunchUrl() {
@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new MovieDownloadBridge(), "KBMoviesAndroidBridge");
         rewardedAdsBridge = new RewardedAdsBridge(this, webView);
         webView.addJavascriptInterface(rewardedAdsBridge, "KBRewardedAdsNative");
-        googlePlayCheckout = GooglePlayCheckout.attach(this, webView);
+        viewingPolicy = new AppViewingPolicy(this, webView);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -285,6 +285,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (AppViewingPolicy.blocks(Uri.parse(url))) {
+                    view.stopLoading();
+                    view.loadUrl(HOME_URL);
+                    return;
+                }
+                viewingPolicy.apply(view);
                 updateCacheMode();
                 topProgressBar.setVisibility(View.VISIBLE);
                 if (!firstPageLoaded) {
@@ -295,10 +301,19 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                viewingPolicy.apply(view);
                 swipeRefreshLayout.setRefreshing(false);
                 injectDownloadClickInterceptor(view);
                 maybeHideSplash();
                 super.onPageFinished(view, url);
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request != null && AppViewingPolicy.blocks(request.getUrl())) {
+                    return AppViewingPolicy.blockedResponse();
+                }
+                return super.shouldInterceptRequest(view, request);
             }
         });
 
@@ -542,6 +557,7 @@ public class MainActivity extends Activity {
 
     private boolean handleUrl(Uri uri) {
         if (uri == null) return false;
+        if (AppViewingPolicy.blocks(uri)) return true;
         String scheme = uri.getScheme();
         String host = uri.getHost();
         if (scheme == null) return false;
@@ -557,9 +573,7 @@ public class MainActivity extends Activity {
                 );
                 return true;
             }
-            // Keep the website, Flutterwave checkout, and payment return pages
-            // inside the app. Non-web schemes such as bank-app intents still
-            // pass to Android below.
+            // Viewing and account pages stay inside the app.
             return false;
         }
 
@@ -760,7 +774,10 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (webView != null) webView.loadUrl(getLaunchUrl());
+        if (webView != null) {
+            String url = getLaunchUrl();
+            webView.loadUrl(AppViewingPolicy.blocks(Uri.parse(url)) ? HOME_URL : url);
+        }
     }
 
     @Override
@@ -771,7 +788,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (googlePlayCheckout != null) googlePlayCheckout.close();
         if (rewardedAdsBridge != null) rewardedAdsBridge.destroy();
         if (webView != null) {
             webView.removeJavascriptInterface("KBRewardedAdsNative");
@@ -810,3 +826,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+
