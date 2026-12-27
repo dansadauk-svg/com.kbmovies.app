@@ -49,7 +49,7 @@ jobs:
           test -f "$KB_SOURCE/MkFirebaseMessagingService.java" || { echo "::error::KB Movies Firebase messaging service is missing."; exit 1; }
           test -f "$KB_SOURCE/RewardedAdsBridge.java" || { echo "::error::KB Movies rewarded-ad bridge is missing."; exit 1; }
 
-          if rg -n "^(package|import) ng\\.com\\.mkmovies|ng\\.com\\.mkmovies\\.app" app/src/main app/build.gradle; then
+          if grep -REn "^(package|import) ng\\.com\\.mkmovies|ng\\.com\\.mkmovies\\.app" app/src/main app/build.gradle; then
             echo "::error::Stale MK Movies package references remain in the Android app."
             exit 1
           fi
@@ -82,7 +82,7 @@ jobs:
           test -f app/src/main/assets/app-play-checkout.js || exit 1
           node --check app/src/main/assets/app-play-checkout.js
           node --check app/src/main/assets/app-viewing-policy.js
-          if ! rg 'GooglePlayCheckout.attach' app/src/main/java/com/kbmovies/app/MainActivity.java; then
+          if ! grep -Fq 'GooglePlayCheckout.attach' app/src/main/java/com/kbmovies/app/MainActivity.java; then
             echo "::error::Google Play purchase bridge must be attached"; exit 1
           fi
           echo "Verified KB Movies v2.12.5 (29), Google Play purchases enabled, external payment navigation blocked, rewarded ads, minSdk 24, API 36."
