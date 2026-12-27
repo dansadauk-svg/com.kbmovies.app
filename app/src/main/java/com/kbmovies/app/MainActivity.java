@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private boolean offlineToastShown = false;
     private RewardedAdsBridge rewardedAdsBridge;
     private AppViewingPolicy viewingPolicy;
+    private GooglePlayCheckout playCheckout;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,7 +86,7 @@ public class MainActivity extends Activity {
         registerNativeToken();
 
         String url = getLaunchUrl();
-        webView.loadUrl(AppViewingPolicy.blocks(Uri.parse(url)) ? HOME_URL : url);
+        webView.loadUrl(AppViewingPolicy.blocksNavigation(Uri.parse(url)) ? HOME_URL : url);
     }
 
     private String getLaunchUrl() {
@@ -268,6 +269,7 @@ public class MainActivity extends Activity {
         rewardedAdsBridge = new RewardedAdsBridge(this, webView);
         webView.addJavascriptInterface(rewardedAdsBridge, "KBRewardedAdsNative");
         viewingPolicy = new AppViewingPolicy(this, webView);
+        playCheckout = GooglePlayCheckout.attach(this, webView);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -285,7 +287,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (AppViewingPolicy.blocks(Uri.parse(url))) {
+                if (AppViewingPolicy.blocksNavigation(Uri.parse(url))) {
                     view.stopLoading();
                     view.loadUrl(HOME_URL);
                     return;
@@ -310,8 +312,14 @@ public class MainActivity extends Activity {
 
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (request != null && AppViewingPolicy.blocks(request.getUrl())) {
-                    return AppViewingPolicy.blockedResponse();
+                if (request != null) {
+                    if (AppViewingPolicy.blocks(request.getUrl()) ||
+                            (request.isForMainFrame() && AppViewingPolicy.blocksNavigation(request.getUrl()))) {
+                        return AppViewingPolicy.blockedResponse();
+                    }
+                    if (viewingPolicy.isCheckoutAsset(request.getUrl())) {
+                        return viewingPolicy.checkoutResponse();
+                    }
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -562,7 +570,7 @@ public class MainActivity extends Activity {
         String host = uri.getHost();
         if (scheme == null) return false;
 
-        if (("http".equals(scheme) || "https".equals(scheme))) {
+        if (!AppViewingPolicy.isPlayStore(uri) && ("http".equals(scheme) || "https".equals(scheme))) {
             if (isMovieDownloadUrl(uri) || isLikelyMovieFileUrl(uri)) {
                 startDownload(
                         uri.toString(),
@@ -573,16 +581,20 @@ public class MainActivity extends Activity {
                 );
                 return true;
             }
-            // Viewing and account pages stay inside the app.
-            return false;
+            // Only first-party pages can open inside this app.
+            return AppViewingPolicy.blocksNavigation(uri);
         }
 
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-            return true;
-        } catch (Exception e) {
-            return true;
+        if (AppViewingPolicy.isPlayStore(uri)) {
+            try {
+                Intent store = new Intent(Intent.ACTION_VIEW, uri);
+                store.setPackage("com.android.vending");
+                startActivity(store);
+            } catch (Exception ignored) {
+                Toast.makeText(this, "Open Google Play Store to update KB Movies.", Toast.LENGTH_SHORT).show();
+            }
         }
+        return true;
     }
 
     private String guessMimeTypeFromUrl(String url) {
@@ -776,7 +788,7 @@ public class MainActivity extends Activity {
         setIntent(intent);
         if (webView != null) {
             String url = getLaunchUrl();
-            webView.loadUrl(AppViewingPolicy.blocks(Uri.parse(url)) ? HOME_URL : url);
+            webView.loadUrl(AppViewingPolicy.blocksNavigation(Uri.parse(url)) ? HOME_URL : url);
         }
     }
 
@@ -784,10 +796,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateCacheMode();
+        if (webView != null && AppViewingPolicy.isSite(Uri.parse(webView.getUrl() == null ? "" : webView.getUrl()))) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('kb-play-resume'));", null);
+        }
     }
 
     @Override
     protected void onDestroy() {
+        if (playCheckout != null) playCheckout.close();
         if (rewardedAdsBridge != null) rewardedAdsBridge.destroy();
         if (webView != null) {
             webView.removeJavascriptInterface("KBRewardedAdsNative");

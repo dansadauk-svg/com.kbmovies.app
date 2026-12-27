@@ -28,6 +28,8 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 
 /** Starts Play purchases for the first-party checkout page and relays results for server verification. */
@@ -49,11 +51,11 @@ final class GooglePlayCheckout {
     private String activeAccount;
 
     static GooglePlayCheckout attach(Activity activity, WebView webView) {
-        // This viewing-only release retains billing for future development only.
+        // The immutable build flag enables Play checkout for all app users.
         if (!BuildConfig.PLAY_BILLING_ENABLED) return null;
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return null;
         GooglePlayCheckout checkout = new GooglePlayCheckout(activity, webView);
-        WebViewCompat.addWebMessageListener(webView, MESSAGE_OBJECT, Collections.singleton(ORIGIN),
+        WebViewCompat.addWebMessageListener(webView, MESSAGE_OBJECT, new HashSet<>(Arrays.asList(ORIGIN, "https://www.kbmovies.ng")),
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
                     if (isMainFrame && trusted(sourceOrigin) && message.getType() == WebMessageCompat.TYPE_STRING) {
                         checkout.receive(message.getData(), reply);
@@ -73,8 +75,7 @@ final class GooglePlayCheckout {
     }
 
     private static boolean trusted(Uri origin) {
-        return origin != null && "https".equals(origin.getScheme())
-                && "kbmovies.ng".equals(origin.getHost()) && (origin.getPort() == -1 || origin.getPort() == 443);
+        return AppViewingPolicy.isSite(origin);
     }
 
     private void receive(String data, JavaScriptReplyProxy reply) {
@@ -83,12 +84,15 @@ final class GooglePlayCheckout {
             JSONObject request = new JSONObject(data);
             String action = request.optString("action");
             String account = request.optString("account");
-            if (!ACCOUNT.matcher(account).matches()) return;
+            if (!ACCOUNT.matcher(account).matches()) {
+                send(reply, action + "-error", "sign-in-required");
+                return;
+            }
             switch (action) {
                 case "catalog":
                     JSONArray ids = request.optJSONArray("products");
                     List<String> products = new ArrayList<>();
-                    if (ids != null) {
+                    if (ids != null && ids.length() <= 100) {
                         for (int i = 0; i < ids.length(); i++) {
                             String id = ids.optString(i);
                             if (PRODUCT.matcher(id).matches() && !products.contains(id)) products.add(id);
@@ -276,6 +280,8 @@ final class GooglePlayCheckout {
         JSONArray matched = new JSONArray();
         if (purchases == null) return matched;
         for (Purchase purchase : purchases) {
+            if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED &&
+                    purchase.getPurchaseState() != Purchase.PurchaseState.PENDING) continue;
             AccountIdentifiers ids = purchase.getAccountIdentifiers();
             if (ids == null || !account.equals(ids.getObfuscatedAccountId())) continue;
             String checkout = ids.getObfuscatedProfileId();
@@ -301,7 +307,11 @@ final class GooglePlayCheckout {
         JSONObject message = new JSONObject();
         put(message, "event", event);
         put(message, "data", data);
-        reply.postMessage(message.toString());
+        try {
+            reply.postMessage(message.toString());
+        } catch (IllegalStateException ignored) {
+            // The user navigated away; the next checkout page restores purchases.
+        }
     }
 
     void close() {
