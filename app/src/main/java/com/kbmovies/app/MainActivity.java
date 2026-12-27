@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "KBMoviesMain";
     private static final int REQ_POST_NOTIFICATIONS = 701;
     private static final int REQ_FILE_CHOOSER = 702;
+    private static final int REQ_WEB_CHECKOUT = 703;
     private static final String HOME_URL = "https://kbmovies.ng/?source=android_app";
     private static final String SITE_ORIGIN = "https://kbmovies.ng/";
 
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     private boolean offlineToastShown = false;
     private RewardedAdsBridge rewardedAdsBridge;
     private AppViewingPolicy viewingPolicy;
+    private boolean webCheckoutOpen;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,7 +107,36 @@ public class MainActivity extends Activity {
         registerNativeToken();
 
         String url = getLaunchUrl();
-        webView.loadUrl(AppViewingPolicy.blocksNavigation(Uri.parse(url)) ? HOME_URL : url);
+        loadAppPage(url);
+    }
+
+    private void loadAppPage(String url) {
+        Uri uri = Uri.parse(url);
+        if (AppViewingPolicy.isWebCheckout(uri)) {
+            webView.loadUrl(HOME_URL);
+            openWebCheckout(uri);
+        } else {
+            webView.loadUrl(AppViewingPolicy.blocksNavigation(uri) ? HOME_URL : url);
+        }
+    }
+
+    private void openWebCheckout(Uri uri) {
+        if (webCheckoutOpen || !AppViewingPolicy.isWebCheckout(uri)) return;
+        webCheckoutOpen = true;
+        hideFullscreenCustomView();
+        CookieManager.getInstance().flush();
+        if (webView != null) {
+            webView.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause();});", null);
+        }
+        try {
+            Intent checkout = new Intent(this, WebCheckoutActivity.class);
+            checkout.putExtra("url", uri.toString());
+            startActivityForResult(checkout, REQ_WEB_CHECKOUT);
+        } catch (Exception error) {
+            webCheckoutOpen = false;
+            if (webView != null) webView.evaluateJavascript("window.dispatchEvent(new Event('kb-web-checkout-return'));", null);
+            Toast.makeText(this, "Could not open checkout. Please try again.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private String getLaunchUrl() {
@@ -492,6 +523,15 @@ public class MainActivity extends Activity {
 
     private class MovieDownloadBridge {
         @JavascriptInterface
+        public void openSubscriptionCheckout() {
+            runOnUiThread(() -> {
+                if (webView != null && AppViewingPolicy.isSite(Uri.parse(webView.getUrl() == null ? "" : webView.getUrl()))) {
+                    openWebCheckout(Uri.parse(SITE_ORIGIN + "subscribe/"));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void startMovieDownload(final String url, final String movieTitle) {
             if (url == null || url.trim().isEmpty()) return;
             runOnUiThread(() -> startDownload(
@@ -580,6 +620,10 @@ public class MainActivity extends Activity {
 
     private boolean handleUrl(Uri uri) {
         if (uri == null) return false;
+        if (AppViewingPolicy.isWebCheckout(uri)) {
+            openWebCheckout(uri);
+            return true;
+        }
         if (AppViewingPolicy.blocks(uri)) return true;
         String scheme = uri.getScheme();
         String host = uri.getHost();
@@ -807,8 +851,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (webView != null && viewingPolicy != null && viewingPolicy.isReady()) {
-            String url = getLaunchUrl();
-            webView.loadUrl(AppViewingPolicy.blocksNavigation(Uri.parse(url)) ? HOME_URL : url);
+            loadAppPage(getLaunchUrl());
         }
     }
 
@@ -842,6 +885,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_WEB_CHECKOUT) {
+            webCheckoutOpen = false;
+            CookieManager.getInstance().flush();
+            if (webView != null) {
+                webView.evaluateJavascript("window.dispatchEvent(new Event('kb-web-checkout-return'));", null);
+                // Fetch account access again from WordPress; a client callback never grants access.
+                webView.reload();
+            }
+            return;
+        }
         if (requestCode == REQ_FILE_CHOOSER && filePathCallback != null) {
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null) {

@@ -45,6 +45,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".WebCheckoutActivity"
+            android:label="Subscription checkout"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
         <service
             android:name=".MkFirebaseMessagingService"
             android:exported="false">

@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 
-/** Immutable consumption-only policy for every user of this APK. */
+/** Main reader policy. Website payments run in a separate, bridge-free WebView. */
 final class AppViewingPolicy {
     private static final String[] PAYMENT_HOSTS = {
         "flutterwave.com", "ravepay.co", "paystack.com", "paydsd.com",
@@ -34,7 +34,7 @@ final class AppViewingPolicy {
 
     boolean isReady() { return ready; }
 
-    private static String readAsset(Context context, String name) {
+    static String readAsset(Context context, String name) {
         try (InputStream in = context.getAssets().open(name);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[4096];
@@ -61,6 +61,10 @@ final class AppViewingPolicy {
 
     static boolean blocksNavigation(Uri uri) {
         return !isSite(uri) || blocks(uri);
+    }
+
+    static boolean isWebCheckout(Uri uri) {
+        return BuildConfig.WEB_CHECKOUT_ENABLED && uri != null && WebCheckoutRoutes.isInitialUrl(uri.toString());
     }
 
     static boolean blocks(Uri uri) {
@@ -97,6 +101,6 @@ final class AppViewingPolicy {
     static WebResourceResponse blockedResponse() {
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Unavailable",
                 java.util.Collections.emptyMap(), new ByteArrayInputStream(
-                "Purchases are unavailable in this viewing-only app.".getBytes(StandardCharsets.UTF_8)));
+                "Open subscription checkout from a premium movie.".getBytes(StandardCharsets.UTF_8)));
     }
 }

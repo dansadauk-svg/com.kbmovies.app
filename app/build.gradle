@@ -17,10 +17,11 @@ android {
         applicationId 'com.kbmovies.app'
         minSdk 24
         targetSdk 36
-        versionCode 30
-        versionName '2.12.6'
-        // Consumption-only release. Purchases cannot be enabled by the website.
+        versionCode 31
+        versionName '2.12.7'
+        // Website checkout release. Google Play Billing remains packaged but inactive.
         buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'
+        buildConfigField 'boolean', 'WEB_CHECKOUT_ENABLED', 'true'
         manifestPlaceholders = [ADMOB_APP_ID: admobAppId]
     }
 
