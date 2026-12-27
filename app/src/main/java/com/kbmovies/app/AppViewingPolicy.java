@@ -14,23 +14,25 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 
-/** App-only checkout and navigation policy. Browser visitors are unaffected. */
+/** Immutable consumption-only policy for every user of this APK. */
 final class AppViewingPolicy {
     private static final String[] PAYMENT_HOSTS = {
         "flutterwave.com", "ravepay.co", "paystack.com", "paydsd.com",
         "paypal.com", "stripe.com", "monnify.com", "wa.me", "whatsapp.com"
     };
     private final String script;
-    private final String checkoutScript;
+    private final boolean ready;
 
     AppViewingPolicy(Context context, WebView view) {
         script = readAsset(context, "app-viewing-policy.js");
-        checkoutScript = readAsset(context, "app-play-checkout.js");
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        ready = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+        if (ready) {
             WebViewCompat.addDocumentStartJavaScript(view, script, new HashSet<>(Arrays.asList(
                     "https://kbmovies.ng", "https://www.kbmovies.ng")));
         }
     }
+
+    boolean isReady() { return ready; }
 
     private static String readAsset(Context context, String name) {
         try (InputStream in = context.getAssets().open(name);
@@ -69,23 +71,20 @@ final class AppViewingPolicy {
         }
         if (!host.equals("kbmovies.ng") && !host.equals("www.kbmovies.ng")) return false;
         if (!isSite(uri)) return true;
-        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.US);
-        if (path.matches("/(checkout|payment|payments|payment-callback|redeem|redeem-code)(/.*)?")) return true;
+        String path = ViewerRoutes.path(uri.getPath());
+        if (path == null || ViewerRoutes.blocksPath(path)) return true;
+        if (path.endsWith("/mk-google-play-checkout.js") || path.endsWith("/mk-subscription-offer.js") ||
+                path.endsWith("/whatsapp-team.js") || path.contains("/kb-movies-inapp-popups/")) return true;
         try {
-            return paymentAction(uri.getQueryParameter("action")) ||
-                    "start".equals(uri.getQueryParameter("mkmas_payment")) ||
-                    "bank_transfer".equals(uri.getQueryParameter("mkmas_payment"));
+            for (String key : new String[]{"action", "mkmas_payment", "page_id", "rest_route", "pagename"}) {
+                for (String value : uri.getQueryParameters(key)) {
+                    if (ViewerRoutes.blocksParameter(key, value)) return true;
+                }
+            }
+            return false;
         } catch (UnsupportedOperationException ignored) {
             return true;
         }
-    }
-
-    static boolean paymentAction(String action) {
-        if (action == null) return false;
-        String value = action.toLowerCase(Locale.US);
-        return (value.startsWith("mkmas_") || value.startsWith("paydsd_") || value.startsWith("mkvs_"))
-                && (value.contains("payment") || value.contains("paydsd") || value.contains("flutterwave")
-                || value.contains("checkout") || value.contains("subscription") || value.contains("redeem"));
     }
 
     void apply(WebView view) {
@@ -95,19 +94,9 @@ final class AppViewingPolicy {
         }
     }
 
-    boolean isCheckoutAsset(Uri uri) {
-        return isSite(uri) && "/wp-content/plugins/kb-movies-access/assets/mk-google-play-checkout.js".equals(uri.getPath());
-    }
-
-    WebResourceResponse checkoutResponse() {
-        return new WebResourceResponse("application/javascript", "UTF-8", 200, "OK",
-                java.util.Collections.singletonMap("Cache-Control", "no-store"),
-                new ByteArrayInputStream(checkoutScript.getBytes(StandardCharsets.UTF_8)));
-    }
-
     static WebResourceResponse blockedResponse() {
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Unavailable",
                 java.util.Collections.emptyMap(), new ByteArrayInputStream(
-                "Use Google Play checkout in this app.".getBytes(StandardCharsets.UTF_8)));
+                "Purchases are unavailable in this viewing-only app.".getBytes(StandardCharsets.UTF_8)));
     }
 }

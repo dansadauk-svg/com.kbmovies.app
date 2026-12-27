@@ -2,6 +2,7 @@ package com.kbmovies.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -73,7 +74,6 @@ public class MainActivity extends Activity {
     private boolean offlineToastShown = false;
     private RewardedAdsBridge rewardedAdsBridge;
     private AppViewingPolicy viewingPolicy;
-    private GooglePlayCheckout playCheckout;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,6 +82,25 @@ public class MainActivity extends Activity {
         createNotificationChannel();
         MobileAds.initialize(this, initializationStatus -> Log.d(TAG, "Google Mobile Ads initialized"));
         setupWebView();
+        if (!viewingPolicy.isReady()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Update Android System WebView")
+                    .setMessage("Update Android System WebView in Google Play, then reopen KB Movies.")
+                    .setPositiveButton("Update WebView", (dialog, which) -> {
+                        try {
+                            Intent update = new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"));
+                            update.setPackage("com.android.vending");
+                            startActivity(update);
+                        } catch (Exception ignored) {
+                            Toast.makeText(this, "Open Google Play and update Android System WebView.", Toast.LENGTH_LONG).show();
+                        }
+                        finish();
+                    })
+                    .setNegativeButton("Close", (dialog, which) -> finish())
+                    .setCancelable(false).show();
+            return;
+        }
         requestNotificationPermissionIfNeeded();
         registerNativeToken();
 
@@ -269,7 +288,6 @@ public class MainActivity extends Activity {
         rewardedAdsBridge = new RewardedAdsBridge(this, webView);
         webView.addJavascriptInterface(rewardedAdsBridge, "KBRewardedAdsNative");
         viewingPolicy = new AppViewingPolicy(this, webView);
-        playCheckout = GooglePlayCheckout.attach(this, webView);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -316,9 +334,6 @@ public class MainActivity extends Activity {
                     if (AppViewingPolicy.blocks(request.getUrl()) ||
                             (request.isForMainFrame() && AppViewingPolicy.blocksNavigation(request.getUrl()))) {
                         return AppViewingPolicy.blockedResponse();
-                    }
-                    if (viewingPolicy.isCheckoutAsset(request.getUrl())) {
-                        return viewingPolicy.checkoutResponse();
                     }
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -656,6 +671,10 @@ public class MainActivity extends Activity {
         }
 
         final String originalUrl = url.trim();
+        if (!"https".equalsIgnoreCase(Uri.parse(originalUrl).getScheme()) || AppViewingPolicy.blocks(Uri.parse(originalUrl))) {
+            Toast.makeText(this, "This download is not available for your account.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final String safeUserAgent = userAgent != null ? userAgent : ("KBMoviesAndroid/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().flush();
         String currentCookies = CookieManager.getInstance().getCookie(originalUrl);
@@ -667,13 +686,14 @@ public class MainActivity extends Activity {
 
         new Thread(() -> {
             String resolvedUrl = resolveDownloadRedirect(originalUrl, safeUserAgent, authCookies);
-            runOnUiThread(() -> enqueueDownload(
-                    resolvedUrl != null && !resolvedUrl.trim().isEmpty() ? resolvedUrl : originalUrl,
-                    safeUserAgent,
-                    contentDisposition,
-                    mimeType,
-                    requestedTitle
-            ));
+            final String destination = resolvedUrl != null && !resolvedUrl.trim().isEmpty() ? resolvedUrl : originalUrl;
+            runOnUiThread(() -> {
+                if (!"https".equalsIgnoreCase(Uri.parse(destination).getScheme()) || AppViewingPolicy.blocks(Uri.parse(destination))) {
+                    Toast.makeText(this, "This download is not available for your account.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                enqueueDownload(destination, safeUserAgent, contentDisposition, mimeType, requestedTitle);
+            });
         }, "kb-download-resolver").start();
     }
 
@@ -786,7 +806,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (webView != null) {
+        if (webView != null && viewingPolicy != null && viewingPolicy.isReady()) {
             String url = getLaunchUrl();
             webView.loadUrl(AppViewingPolicy.blocksNavigation(Uri.parse(url)) ? HOME_URL : url);
         }
@@ -796,14 +816,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateCacheMode();
-        if (webView != null && AppViewingPolicy.isSite(Uri.parse(webView.getUrl() == null ? "" : webView.getUrl()))) {
-            webView.evaluateJavascript("window.dispatchEvent(new Event('kb-play-resume'));", null);
-        }
     }
 
     @Override
     protected void onDestroy() {
-        if (playCheckout != null) playCheckout.close();
         if (rewardedAdsBridge != null) rewardedAdsBridge.destroy();
         if (webView != null) {
             webView.removeJavascriptInterface("KBRewardedAdsNative");

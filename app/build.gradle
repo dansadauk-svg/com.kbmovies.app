@@ -17,10 +17,10 @@ android {
         applicationId 'com.kbmovies.app'
         minSdk 24
         targetSdk 36
-        versionCode 29
-        versionName '2.12.5'
-        // This release exclusively uses Google Play for in-app purchases.
-        buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'true'
+        versionCode 30
+        versionName '2.12.6'
+        // Consumption-only release. Purchases cannot be enabled by the website.
+        buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'
         manifestPlaceholders = [ADMOB_APP_ID: admobAppId]
     }
 
