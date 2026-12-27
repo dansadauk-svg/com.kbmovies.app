@@ -79,8 +79,8 @@ jobs:
           grep -Eq '^[[:space:]]*compileSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::compileSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*targetSdk[[:space:]]+36([[:space:]]|$)' app/build.gradle || { echo "::error::targetSdk must be 36"; exit 1; }
           grep -Eq '^[[:space:]]*minSdk[[:space:]]+24([[:space:]]|$)' app/build.gradle || { echo "::error::minSdk must be 24 for Google Play automatic protection"; exit 1; }
-          grep -Eq '^[[:space:]]*versionCode[[:space:]]+32([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 32"; exit 1; }
-          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.8'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.8"; exit 1; }
+          grep -Eq '^[[:space:]]*versionCode[[:space:]]+33([[:space:]]|$)' app/build.gradle || { echo "::error::versionCode must be 33"; exit 1; }
+          grep -Eq "^[[:space:]]*versionName[[:space:]]+'2\\.12\\.9'([[:space:]]|$)" app/build.gradle || { echo "::error::versionName must be 2.12.9"; exit 1; }
           grep -Fq "applicationId 'com.kbmovies.app'" app/build.gradle || { echo "::error::applicationId must remain com.kbmovies.app"; exit 1; }
           grep -Fq "play-services-ads:25.6.0" app/build.gradle || { echo "::error::Google Mobile Ads SDK 25.6.0 is missing"; exit 1; }
           grep -Fq "buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'" app/build.gradle || { echo "::error::Google Play Billing must remain inactive"; exit 1; }
@@ -102,7 +102,7 @@ jobs:
           if grep -Fq 'addJavascriptInterface' app/src/main/java/com/kbmovies/app/WebCheckoutActivity.java; then
             echo "::error::Payment WebView must not expose native JavaScript interfaces"; exit 1
           fi
-          echo "Verified KB Movies v2.12.8 (32), premium-to-website checkout enabled, no checkout toolbar or payment menu, inactive Google Play Billing, rewarded ads, minSdk 24, API 36."
+          echo "Verified KB Movies v2.12.9 (33), Customer Care menu restored for staff, premium-to-website checkout enabled, no checkout toolbar or payment menu, inactive Google Play Billing, rewarded ads, minSdk 24, API 36."
 
       - name: Prepare signing key
         env:

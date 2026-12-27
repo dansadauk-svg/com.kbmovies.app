@@ -40,7 +40,7 @@
     }
     function blockedPath(value) {
         var path = pathFor(value || '/');
-        return path === null || /^\/(subscribe|subscription|subscriptions|checkout|payment|payments|payment-callback|redeem|redeem-code|bank-transfer|manual-payment|buy|plans|admin-dashboard|customer-care)(\/|$)/.test(path) ||
+        return path === null || /^\/(subscribe|subscription|subscriptions|checkout|payment|payments|payment-callback|redeem|redeem-code|bank-transfer|manual-payment|buy|plans|admin-dashboard)(\/|$)/.test(path) ||
             (path === '/wp-admin' || (path.indexOf('/wp-admin/') === 0 && path !== '/wp-admin/admin-post.php' && path !== '/wp-admin/admin-ajax.php')) ||
             /^\/(wp-json\/)?kb-movies\/v1\/google-play(\/|$)/.test(path);
     }

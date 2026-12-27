@@ -4,7 +4,7 @@ import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.Locale;
 
-/** URL rules used by the viewing-only app, independent of Android UI classes. */
+/** Main app URL rules, independent of Android UI classes. */
 final class ViewerRoutes {
     static String path(String value) {
         String decoded = value == null ? "/" : value;
@@ -29,7 +29,7 @@ final class ViewerRoutes {
     static boolean blocksPath(String value) {
         String path = path(value);
         if (path == null) return true;
-        if (path.matches("/(subscribe|subscription|subscriptions|checkout|payment|payments|payment-callback|redeem|redeem-code|bank-transfer|manual-payment|buy|plans|admin-dashboard|customer-care)(/.*)?")) return true;
+        if (path.matches("/(subscribe|subscription|subscriptions|checkout|payment|payments|payment-callback|redeem|redeem-code|bank-transfer|manual-payment|buy|plans|admin-dashboard)(/.*)?")) return true;
         if (path.equals("/wp-admin") || (path.startsWith("/wp-admin/") &&
                 !path.equals("/wp-admin/admin-post.php") && !path.equals("/wp-admin/admin-ajax.php"))) return true;
         return path.startsWith("/wp-json/kb-movies/v1/google-play/") || path.equals("/wp-json/kb-movies/v1/google-play") ||

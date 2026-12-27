@@ -17,8 +17,8 @@ android {
         applicationId 'com.kbmovies.app'
         minSdk 24
         targetSdk 36
-        versionCode 32
-        versionName '2.12.8'
+        versionCode 33
+        versionName '2.12.9'
         // Website checkout release. Google Play Billing remains packaged but inactive.
         buildConfigField 'boolean', 'PLAY_BILLING_ENABLED', 'false'
         buildConfigField 'boolean', 'WEB_CHECKOUT_ENABLED', 'true'
